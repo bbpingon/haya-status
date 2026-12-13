@@ -1,4 +1,4 @@
 {
-  "bloqueado": false,
+  "bloqueado": true,
   "mensaje": "El acceso a este sistema ha sido deshabilitado por el administrador."
 }
