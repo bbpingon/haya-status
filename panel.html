@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interruptor Remoto - Personal HAYA</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+            background: #0f172a;
+            color: #f8fafc;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+        }
+        .card {
+            background: #1e293b;
+            border: 1px solid #334155;
+            border-radius: 1.5rem;
+            padding: 2rem 1.5rem;
+            width: 100%;
+            max-width: 400px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            text-align: center;
+        }
+        .titulo { font-size: 1.35rem; font-weight: 700; color: #f8fafc; }
+        .subtitulo { font-size: 0.8rem; color: #94a3b8; margin-top: 0.25rem; margin-bottom: 1.75rem; }
+
+        /* Estado Badge */
+        .badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.5rem 1rem;
+            border-radius: 999px;
+            font-size: 0.85rem;
+            font-weight: 700;
+            letter-spacing: 0.04em;
+            margin-bottom: 1.75rem;
+            transition: all 0.25s ease;
+        }
+        .badge.activo { background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.4); }
+        .badge.bloqueado { background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.4); }
+        .badge.cargando { background: rgba(148, 163, 184, 0.15); color: #cbd5e1; border: 1px solid #475569; }
+        .dot { width: 10px; height: 10px; border-radius: 50%; background: currentColor; }
+
+        /* Interruptor gigante ON / OFF */
+        .switch-wrap { display: flex; flex-direction: column; align-items: center; margin-bottom: 1.75rem; }
+        .switch {
+            position: relative;
+            width: 156px;
+            height: 82px;
+            background: #dc2626;
+            border-radius: 999px;
+            border: 3px solid #475569;
+            cursor: pointer;
+            transition: background 0.3s ease, border-color 0.3s ease, opacity 0.2s;
+            box-shadow: inset 0 4px 10px rgba(0, 0, 0, 0.35);
+            outline: none;
+        }
+        .switch.on { background: #10b981; border-color: #059669; }
+        .switch:disabled { opacity: 0.55; cursor: not-allowed; }
+        .knob {
+            position: absolute;
+            top: 6px;
+            left: 6px;
+            width: 64px;
+            height: 64px;
+            background: #ffffff;
+            border-radius: 50%;
+            transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 800;
+            font-size: 0.75rem;
+            color: #dc2626;
+        }
+        .switch.on .knob { transform: translateX(74px); color: #059669; }
+        .switch-hint { font-size: 0.8rem; color: #94a3b8; margin-top: 0.75rem; }
+
+        /* Inputs y botones */
+        .campo { text-align: left; margin-bottom: 1rem; }
+        label { display: block; font-size: 0.72rem; font-weight: 700; color: #94a3b8; text-transform: uppercase; margin-bottom: 0.35rem; }
+        input, textarea {
+            width: 100%;
+            background: #0f172a;
+            border: 1px solid #334155;
+            border-radius: 0.75rem;
+            padding: 0.75rem;
+            color: #f8fafc;
+            font-size: 0.9rem;
+            font-family: inherit;
+            outline: none;
+        }
+        input:focus, textarea:focus { border-color: #38bdf8; }
+        textarea { resize: vertical; min-height: 68px; }
+
+        .btn {
+            width: 100%;
+            padding: 0.8rem 1rem;
+            border-radius: 0.75rem;
+            border: none;
+            font-weight: 700;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+        .btn:hover { opacity: 0.92; }
+        .btn-primary { background: #0284c7; color: #ffffff; }
+        .btn-sec { background: #334155; color: #e2e8f0; font-size: 0.8rem; padding: 0.6rem; margin-top: 0.5rem; }
+        .btn-link { background: transparent; color: #64748b; font-size: 0.75rem; margin-top: 1.25rem; text-decoration: underline; }
+
+        .aviso {
+            margin-top: 1rem;
+            font-size: 0.78rem;
+            line-height: 1.45;
+            padding: 0.65rem;
+            border-radius: 0.65rem;
+            display: none;
+        }
+        .aviso.ok { display: block; background: rgba(16, 185, 129, 0.15); color: #6ee7b7; }
+        .aviso.err { display: block; background: rgba(239, 68, 68, 0.15); color: #fca5a5; }
+        .oculto { display: none; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h1 class="titulo">Control Remoto HAYA</h1>
+        <p class="subtitulo">Interruptor Maestro (Prendido / Apagado)</p>
+
+        <!-- Vista 1: Configuración inicial del Token -->
+        <div id="vista-token" class="oculto">
+            <div class="campo">
+                <label for="input-token">Pega tu Token de GitHub (solo esta vez)</label>
+                <input type="password" id="input-token" placeholder="github_pat_...">
+            </div>
+            <button type="button" id="btn-guardar-token" class="btn btn-primary">Guardar llave y entrar</button>
+            <div id="aviso-token" class="aviso"></div>
+        </div>
+
+        <!-- Vista 2: Panel con Switch ON/OFF -->
+        <div id="vista-panel" class="oculto">
+            <div id="badge-estado" class="badge cargando">
+                <span class="dot"></span>
+                <span id="texto-badge">Consultando estado...</span>
+            </div>
+
+            <div class="switch-wrap">
+                <button type="button" id="btn-switch" class="switch" disabled aria-label="Interruptor de acceso">
+                    <span class="knob" id="knob-texto">...</span>
+                </button>
+                <p class="switch-hint" id="hint-switch">Toca el interruptor para cambiar el estado</p>
+            </div>
+
+            <div class="campo">
+                <label for="input-mensaje">Mensaje cuando esté apagado</label>
+                <textarea id="input-mensaje" placeholder="El acceso a este sistema ha sido deshabilitado por el administrador."></textarea>
+                <button type="button" id="btn-actualizar-msg" class="btn btn-sec">Guardar solo texto del mensaje</button>
+            </div>
+
+            <div id="aviso-panel" class="aviso"></div>
+
+            <button type="button" id="btn-cerrar-token" class="btn btn-link">Cambiar o borrar Token guardado</button>
+        </div>
+    </div>
+
+    <script>
+        const CONFIG_GH = {
+            OWNER: 'bbpingon',
+            REPO: 'haya-status',
+            PATH: 'estado.json',
+            STORAGE_TOKEN: 'haya_gh_pat_v1'
+        };
+
+        let estadoActual = {
+            bloqueado: false,
+            mensaje: 'El acceso a este sistema ha sido deshabilitado por el administrador.',
+            sha: null
+        };
+        let ocupado = false;
+
+        function utf8ToBase64(str) {
+            const bytes = new TextEncoder().encode(str);
+            let bin = '';
+            for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+            return btoa(bin);
+        }
+
+        function base64ToUtf8(b64) {
+            const bin = atob(b64.replace(/\s+/g, ''));
+            const bytes = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+            return new TextDecoder().decode(bytes);
+        }
+
+        function mostrarAviso(id, tipo, texto) {
+            const el = document.getElementById(id);
+            el.className = 'aviso ' + tipo;
+            el.textContent = texto;
+        }
+
+        function pintarUI() {
+            const badge = document.getElementById('badge-estado');
+            const textoBadge = document.getElementById('texto-badge');
+            const sw = document.getElementById('btn-switch');
+            const knob = document.getElementById('knob-texto');
+            const encendido = !estadoActual.bloqueado;
+
+            sw.disabled = ocupado;
+            if (encendido) {
+                badge.className = 'badge activo';
+                textoBadge.textContent = 'PRENDIDO · Sistema activo';
+                sw.classList.add('on');
+                knob.textContent = 'ON';
+            } else {
+                badge.className = 'badge bloqueado';
+                textoBadge.textContent = 'APAGADO · Sistema bloqueado';
+                sw.classList.remove('on');
+                knob.textContent = 'OFF';
+            }
+        }
+
+        async function leerEstadoGitHub(token) {
+            const url = `https://api.github.com/repos/${CONFIG_GH.OWNER}/${CONFIG_GH.REPO}/contents/${CONFIG_GH.PATH}?t=${Date.now()}`;
+            const res = await fetch(url, {
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'Accept': 'application/vnd.github+json'
+                }
+            });
+
+            if (res.status === 401 || res.status === 403) {
+                throw new Error('Token inválido o sin permisos de escritura en haya-status.');
+            }
+            if (!res.ok) {
+                throw new Error(`No se pudo leer estado.json (HTTP ${res.status}).`);
+            }
+
+            const data = await res.json();
+            const contenidoTexto = base64ToUtf8(data.content);
+            const json = JSON.parse(contenidoTexto);
+
+            estadoActual.sha = data.sha;
+            estadoActual.bloqueado = Boolean(json.bloqueado);
+            estadoActual.mensaje = json.mensaje || 'El acceso a este sistema ha sido deshabilitado por el administrador.';
+            document.getElementById('input-mensaje').value = estadoActual.mensaje;
+            pintarUI();
+        }
+
+        async function guardarEstadoGitHub(nuevoBloqueado, nuevoMensaje) {
+            if (ocupado) return;
+            const token = localStorage.getItem(CONFIG_GH.STORAGE_TOKEN);
+            if (!token) return;
+
+            ocupado = true;
+            pintarUI();
+            mostrarAviso('aviso-panel', 'ok', 'Aplicando cambio en GitHub...');
+
+            try {
+                // Asegurar SHA actualizado antes de escribir
+                if (!estadoActual.sha) {
+                    await leerEstadoGitHub(token);
+                }
+
+                const payloadJSON = JSON.stringify({
+                    bloqueado: nuevoBloqueado,
+                    mensaje: nuevoMensaje.trim() || 'El acceso a este sistema ha sido deshabilitado por el administrador.'
+                }, null, 2) + '\n';
+
+                const url = `https://api.github.com/repos/${CONFIG_GH.OWNER}/${CONFIG_GH.REPO}/contents/${CONFIG_GH.PATH}`;
+                const res = await fetch(url, {
+                    method: 'PUT',
+                    headers: {
+                        'Authorization': `Bearer ${token}`,
+                        'Accept': 'application/vnd.github+json',
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        message: nuevoBloqueado ? 'Switch remoto: APAGADO' : 'Switch remoto: PRENDIDO',
+                        content: utf8ToBase64(payloadJSON),
+                        sha: estadoActual.sha
+                    })
+                });
+
+                if (!res.ok) {
+                    const errBody = await res.json().catch(() => ({}));
+                    throw new Error(errBody.message || `Error al actualizar (HTTP ${res.status})`);
+                }
+
+                const resData = await res.json();
+                estadoActual.sha = resData.content.sha;
+                estadoActual.bloqueado = nuevoBloqueado;
+                estadoActual.mensaje = nuevoMensaje.trim() || estadoActual.mensaje;
+
+                const hora = new Date().toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+                mostrarAviso(
+                    'aviso-panel',
+                    'ok',
+                    `Listo (${hora}): Sistema ${nuevoBloqueado ? 'APAGADO' : 'PRENDIDO'}. GitHub Pages reflejará el cambio en ~45 segundos.`
+                );
+            } catch (err) {
+                mostrarAviso('aviso-panel', 'err', err.message || 'Error al guardar el cambio.');
+                // Reintentar leer SHA fresco por si hubo conflicto
+                await leerEstadoGitHub(token).catch(() => {});
+            } finally {
+                ocupado = false;
+                pintarUI();
+            }
+        }
+
+        async function iniciarPanel() {
+            const token = localStorage.getItem(CONFIG_GH.STORAGE_TOKEN);
+            const vistaToken = document.getElementById('vista-token');
+            const vistaPanel = document.getElementById('vista-panel');
+
+            if (!token) {
+                vistaToken.classList.remove('oculto');
+                vistaPanel.classList.add('oculto');
+                return;
+            }
+
+            vistaToken.classList.add('oculto');
+            vistaPanel.classList.remove('oculto');
+
+            try {
+                await leerEstadoGitHub(token);
+            } catch (err) {
+                mostrarAviso('aviso-panel', 'err', err.message);
+            }
+        }
+
+        document.getElementById('btn-guardar-token').addEventListener('click', async () => {
+            const val = document.getElementById('input-token').value.trim();
+            if (!val) {
+                mostrarAviso('aviso-token', 'err', 'Pega tu token primero.');
+                return;
+            }
+            localStorage.setItem(CONFIG_GH.STORAGE_TOKEN, val);
+            document.getElementById('input-token').value = '';
+            await iniciarPanel();
+        });
+
+        document.getElementById('btn-switch').addEventListener('click', () => {
+            const msg = document.getElementById('input-mensaje').value;
+            guardarEstadoGitHub(!estadoActual.bloqueado, msg);
+        });
+
+        document.getElementById('btn-actualizar-msg').addEventListener('click', () => {
+            const msg = document.getElementById('input-mensaje').value;
+            guardarEstadoGitHub(estadoActual.bloqueado, msg);
+        });
+
+        document.getElementById('btn-cerrar-token').addEventListener('click', () => {
+            localStorage.removeItem(CONFIG_GH.STORAGE_TOKEN);
+            estadoActual.sha = null;
+            iniciarPanel();
+        });
+
+        document.addEventListener('DOMContentLoaded', iniciarPanel);
+    </script>
+</body>
+</html>
